@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cc14621b4600b4244abfbaddc226018c, type: 3}
+  m_Name: ToonLook
+  m_EditorClassIdentifier: Assembly-CSharp::CustomXR.Rendering.ToonLookSettings
+  shader: {fileID: 4800000, guid: 6e3c1913d970e7a4d9f5f05271272954, type: 3}
+  shadowThreshold: 0.4
+  shadowSmooth: 0.04
+  shadowTint: {r: 0.66, g: 0.72, b: 0.96, a: 1}
+  ambientColor: {r: 0.52, g: 0.6, b: 0.74, a: 1}
+  shadowBrightness: 1.35
+  litIntensity: 1
+  saturation: 1.25
+  albedoGamma: 0.93
+  outlineEnabled: 1
+  outlineWidth: 0.0035
+  outlineColor: {r: 0.16, g: 0.14, b: 0.22, a: 1}
+  useNormalMap: 1
+  normalScaleMultiplier: 1
+  specIntensity: 0.25
+  rimIntensity: 0.35

@@ -1,0 +1,63 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1001 &3566993174261567378
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 5100649962891776659, guid: edbedf9d4912e1347a5be5f9506d0040, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: -5954730852708007074, guid: edbedf9d4912e1347a5be5f9506d0040, type: 3}
+    - target: {fileID: 5485112279791944029, guid: edbedf9d4912e1347a5be5f9506d0040, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5485112279791944029, guid: edbedf9d4912e1347a5be5f9506d0040, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5485112279791944029, guid: edbedf9d4912e1347a5be5f9506d0040, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5485112279791944029, guid: edbedf9d4912e1347a5be5f9506d0040, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 5485112279791944029, guid: edbedf9d4912e1347a5be5f9506d0040, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5485112279791944029, guid: edbedf9d4912e1347a5be5f9506d0040, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5485112279791944029, guid: edbedf9d4912e1347a5be5f9506d0040, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5485112279791944029, guid: edbedf9d4912e1347a5be5f9506d0040, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5485112279791944029, guid: edbedf9d4912e1347a5be5f9506d0040, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5485112279791944029, guid: edbedf9d4912e1347a5be5f9506d0040, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6030927784924773137, guid: edbedf9d4912e1347a5be5f9506d0040, type: 3}
+      propertyPath: m_Name
+      value: Bridge_Pier_01
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: -4161369568681901532, guid: edbedf9d4912e1347a5be5f9506d0040, type: 3}

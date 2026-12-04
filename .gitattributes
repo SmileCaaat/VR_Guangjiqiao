@@ -1,0 +1,41 @@
+# 默认自动识别文本/二进制
+* text=auto
+
+# ------------------------------------------------------------
+# Unity 序列化文件（YAML）：交给 UnityYAMLMerge 做智能合并
+# 需要先执行 Tools/配置Git.ps1（或手动 git config 见 README）
+# ------------------------------------------------------------
+*.unity       merge=unityyamlmerge eol=lf
+*.prefab      merge=unityyamlmerge eol=lf
+*.asset       merge=unityyamlmerge eol=lf
+*.mat         merge=unityyamlmerge eol=lf
+*.anim        merge=unityyamlmerge eol=lf
+*.controller  merge=unityyamlmerge eol=lf
+*.meta        merge=unityyamlmerge eol=lf
+*.shadergraph merge=unityyamlmerge eol=lf
+
+# ------------------------------------------------------------
+# 二进制资产：不做文本 diff / 换行转换
+# ------------------------------------------------------------
+*.fbx       binary
+*.FBX       binary
+*.glb       binary
+*.gltf      binary
+*.png       binary
+*.jpg       binary
+*.jpeg      binary
+*.tga       binary
+*.tif       binary
+*.psd       binary
+*.exr       binary
+*.hdr       binary
+*.cubemap   binary
+*.mp3       binary
+*.wav       binary
+*.ogg       binary
+*.mp4       binary
+*.mov       binary
+*.ttf       binary
+*.otf       binary
+*.dll       binary
+*.pdf       binary
