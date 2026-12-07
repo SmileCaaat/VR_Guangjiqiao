@@ -60,6 +60,18 @@ sysinfo.txt
 # 美术素材：不进版本库（体积大、可由素材盘/网盘分发）
 # 只托管工程结构、代码、场景、配置；.meta 保留以便素材放回后 GUID 仍能对上
 # ============================================================
+#
+# 第三方素材包：整目录不进库（本包 982MB，prefab/mat/terrainlayer 全是资产描述）
+/Assets/Raygeas/
+/Assets/Raygeas.meta
+#
+# 第三方插件附带的说明文档
+Assets/RealToon/**/*.pdf
+*.pdf
+#
+# Unity 崩溃后自动生成的恢复场景，不是源码
+/Assets/_Recovery/
+#
 *.fbx
 *.FBX
 *.tga

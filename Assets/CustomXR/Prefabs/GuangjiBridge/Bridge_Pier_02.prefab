@@ -51,7 +51,7 @@ PrefabInstance:
     - target: {fileID: 5563305046283994210, guid: 13ec7cc553198934e9a81fca261d1af9, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 4644427802848341455, guid: 13ec7cc553198934e9a81fca261d1af9, type: 3}
+      objectReference: {fileID: 2100000, guid: c3ba1317c2286614da3f8d62d9c249d8, type: 2}
     - target: {fileID: 7568373193530909252, guid: 13ec7cc553198934e9a81fca261d1af9, type: 3}
       propertyPath: m_Name
       value: Bridge_Pier_02

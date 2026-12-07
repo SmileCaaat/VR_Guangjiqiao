@@ -99,7 +99,7 @@ PrefabInstance:
     - target: {fileID: 7596054609887090473, guid: ce920f3306633464ba2465e8a9f38290, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 3263931781923126087, guid: ce920f3306633464ba2465e8a9f38290, type: 3}
+      objectReference: {fileID: 2100000, guid: 7a815d247c4cd154e920040cdfe4ce3f, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []

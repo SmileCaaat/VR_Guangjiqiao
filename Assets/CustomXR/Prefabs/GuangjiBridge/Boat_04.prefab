@@ -73,7 +73,7 @@ PrefabInstance:
     - target: {fileID: -4025895563318991318, guid: ccf8e693e2d810b46a56c9f1f68ce391, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 3591785619169908458, guid: ccf8e693e2d810b46a56c9f1f68ce391, type: 3}
+      objectReference: {fileID: 2100000, guid: 0c4cd84d2db5ec8468764ab5916872ed, type: 2}
     - target: {fileID: 3232022294895674324, guid: ccf8e693e2d810b46a56c9f1f68ce391, type: 3}
       propertyPath: m_Name
       value: Boat_04

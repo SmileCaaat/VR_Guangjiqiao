@@ -48,6 +48,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6168578070856091269, guid: c35290659a382774f8f466ec86a984ad, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 0ac5afed93409ca4cb6aca2256a84666, type: 2}
     - target: {fileID: 7469467267232177598, guid: c35290659a382774f8f466ec86a984ad, type: 3}
       propertyPath: m_Name
       value: Painting_Stall

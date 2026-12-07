@@ -68,7 +68,7 @@ Material:
     - _ReflMaxDistance: 1000000
     - _ReflMinDistance: 0
     - _RefrDistort: 0.4
-    - _UsePlanarReflection: 1
+    - _UsePlanarReflection: 0
     - _WaveScale: 0.0589
     m_Colors:
     - WaveSpeed: {r: 9, g: 4.5, b: -8, a: -3.5}

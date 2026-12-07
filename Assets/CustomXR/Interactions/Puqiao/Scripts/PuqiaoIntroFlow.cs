@@ -524,7 +524,8 @@ namespace CustomXR.Interactions
                 if (chuanfuAnim != null) chuanfuAnim.PlayIdle();
             }
 
-            if (!playedEighth && placed >= 8)
+            // 「再搭上一块便成了」要正好卡在只剩一组时（原来硬编码 8，是 9 组时代的 total-1）
+            if (!playedEighth && placed >= Mathf.Max(1, totalUnits - 1))
             {
                 playedEighth = true;
                 Speak(eighthPlankClip, eighthPlankLine);

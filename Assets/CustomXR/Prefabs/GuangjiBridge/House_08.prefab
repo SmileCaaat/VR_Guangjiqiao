@@ -11,7 +11,7 @@ PrefabInstance:
     - target: {fileID: -8797912257726922282, guid: 3683658391d659940b2f812f4b56c1ce, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 7566133464911365730, guid: 3683658391d659940b2f812f4b56c1ce, type: 3}
+      objectReference: {fileID: 2100000, guid: d77645b85798aae4391809d1842ea67a, type: 2}
     - target: {fileID: -7662898698413847329, guid: 3683658391d659940b2f812f4b56c1ce, type: 3}
       propertyPath: m_Name
       value: House_08
