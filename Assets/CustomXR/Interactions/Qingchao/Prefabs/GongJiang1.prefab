@@ -10,6 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 844906722488981149}
   - component: {fileID: 3528182933990852954}
+  - component: {fileID: 4504840564052157602}
   m_Layer: 0
   m_Name: GongJiang1
   m_TagString: Untagged
@@ -130,6 +131,20 @@ AudioSource:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
+--- !u!114 &4504840564052157602
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5790726393708374912}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2f7442d62582a034eb9d582d02067069, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CustomXR.Interactions.CharacterFader
+  transparentSource: {fileID: 2100000, guid: 3895e5dd301428a48b193842ca982f03, type: 2}
+  startAlpha: 0
 --- !u!1001 &7406369643588143574
 PrefabInstance:
   m_ObjectHideFlags: 0

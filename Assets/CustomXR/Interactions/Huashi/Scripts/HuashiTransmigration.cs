@@ -89,6 +89,10 @@ namespace CustomXR.Interactions
         [Tooltip("清朝第一节（pb_1/pb_2/pb_3 旁白 + 韩愈登场）。淡入结束后调用它的 Begin()")]
         [SerializeField] Shijian1Flow arrivingFlow;
 
+        [Header("调试")]
+        [Tooltip("勾上后进入 Play 直接跳到「已传送、清朝第一节开头」：\n跳过画师整段流程（语音/长按/溶解/墨晕），不做黑屏过渡。\n测第二节、第三节时开着它省时间；测正式流程时取消勾选即可")]
+        [SerializeField] bool debugStartAtQingchao = false;
+
         [Header("节奏")]
         [SerializeField] float dissolveDuration = 2f;
         [Tooltip("溶解完成后停留多久，让玩家看清湘子桥")]
@@ -165,6 +169,44 @@ namespace CustomXR.Interactions
             if (jumpRoot != null) jumpRoot.SetActive(jumpWasActive);
         }
 
+        // ---------------------------------------------------------------- 调试直入
+
+        /// <summary>
+        /// 调试用：上场就把状态摆成「画师流程已经跑完、人站在清朝 Birthpoint」，
+        /// 然后直接调第一节的 Begin()。不播任何过渡，进 Play 一两帧后就是清朝。
+        /// </summary>
+        void Start()
+        {
+            if (debugStartAtQingchao) StartCoroutine(DebugStartAtQingchaoRoutine());
+        }
+
+        IEnumerator DebugStartAtQingchaoRoutine()
+        {
+            // 等 XR Origin 的跟踪、场景里各 Awake 跑完（少等一帧相机还没贴头）
+            yield return null;
+            yield return null;
+
+            // 画面摆成「墨晕已经淡完、宣纸层常驻」的样子
+            ResetVisuals();
+            if (inkMat != null) inkMat.SetFloat(ProgressId, 0f);
+            if (paintingMat != null) paintingMat.SetFloat(ProgressId, 0f);
+            if (paintingGroup != null) paintingGroup.alpha = 0f;
+            if (hintGroup != null) hintGroup.alpha = 0f;
+
+            // 两区互换 + rig 落到 Birthpoint + 关 Jump
+            TeleportToQingchao();
+
+            float paperTarget = savedPaperAlpha > 0f ? savedPaperAlpha : 1f;
+            if (inkMat != null) inkMat.SetFloat(ProgressId, 0f);
+            if (paperOverlayGroup != null) paperOverlayGroup.alpha = paperTarget;
+
+            Finish();
+
+            yield return null;
+
+            if (arrivingFlow != null) arrivingFlow.Begin();
+        }
+
         void BuildHoldAction()
         {
             // A 键（右手手柄 PrimaryButton）。XRI 默认把它绑给 Jump，
@@ -203,10 +245,13 @@ namespace CustomXR.Interactions
             yield return new WaitForSeconds(blackHoldSeconds);
             yield return InkIn();
 
+            // 先收尾再开口：Finish() 会顺手把字幕收起（HideLine），
+            // 如果放在 Begin() 之后，第一句旁白的字幕会在同一帧被抹掉，pb_1 就一句都看不到。
+            Finish();
+
             // 画面完全回来之后再开口，避免旁白叠在墨晕里
             if (arrivingFlow != null) arrivingFlow.Begin();
 
-            Finish();
             Running = false;
         }
 

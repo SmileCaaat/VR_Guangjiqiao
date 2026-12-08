@@ -17,6 +17,7 @@ Material:
   - N_F_O_ON
   - N_F_RDC_ON
   - N_F_RELGI_ON
+  - N_F_SIMTRANS_ON
   - N_F_SS_ON
   - N_F_TRANSAFFSHA_ON
   - N_F_TRANS_ON
@@ -98,8 +99,8 @@ Material:
     - _AAS: 0.0001
     - _AlpToCov: 0
     - _AlphaBaseCutout: 1
-    - _BleModDest: 0
-    - _BleModSour: 1
+    - _BleModDest: 10
+    - _BleModSour: 5
     - _ClipAdju: 0
     - _Compa: 4
     - _ComputeMeshIndex: 0
@@ -240,7 +241,7 @@ Material:
     - _ShowInAmbientLightShadowIntensity: 1
     - _ShowInAmbientLightShadowThreshold: 0.4
     - _ShowNormal: 0
-    - _SimTrans: 0
+    - _SimTrans: 1
     - _SkinMatrixIndex: 0
     - _SmoothObjectNormal: 0
     - _Smoothness: 0

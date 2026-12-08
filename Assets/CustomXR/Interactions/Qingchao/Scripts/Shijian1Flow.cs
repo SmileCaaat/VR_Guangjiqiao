@@ -72,6 +72,12 @@ namespace CustomXR.Interactions
         [SerializeField] float turnBlend = 0.35f;
         [Tooltip("句与句之间的气口（秒）")]
         [SerializeField] float gap = 0.25f;
+        [Tooltip("最后一句说完后停留多久开始渐隐（秒）")]
+        [SerializeField] float fadeOutDelay = 0.5f;
+        [Tooltip("渐隐用时（秒）")]
+        [SerializeField] float fadeOutDuration = 1.0f;
+        [Tooltip("本段结束后接着播的下一节")]
+        [SerializeField] Shijian2Flow nextFlow;
 
         Coroutine routine;
         bool running;
@@ -145,8 +151,26 @@ namespace CustomXR.Interactions
             // 站定后恢复随手势待机
             if (hanYuActor != null) hanYuActor.enabled = true;
 
+            // 收尾：停留 0.5 s 后渐隐，退场后把场子交给第二节
+            if (fadeOutDelay > 0f) yield return new WaitForSeconds(fadeOutDelay);
+            if (hanYuFader != null)
+            {
+                float dur = Mathf.Max(0.05f, fadeOutDuration);
+                float t = 0f;
+                while (t < dur)
+                {
+                    t += Time.deltaTime;
+                    hanYuFader.SetAlpha(1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / dur)));
+                    yield return null;
+                }
+                hanYuFader.SetAlpha(0f);
+            }
+            if (hanYuRoot != null) hanYuRoot.gameObject.SetActive(false);
+
             running = false;
             routine = null;
+
+            if (nextFlow != null) nextFlow.Begin();
         }
 
         // ---------------------------------------------------------------- 登场 / 走位
@@ -190,7 +214,8 @@ namespace CustomXR.Interactions
                 while (t < fadeInDuration)
                 {
                     t += Time.deltaTime;
-                    hanYuFader.SetAlpha(Mathf.Clamp01(t / fadeInDuration));
+                    // 用 SmoothStep 收放两端，线性 alpha 看着像「一下子冒出来」
+                    hanYuFader.SetAlpha(Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / fadeInDuration)));
                     yield return null;
                 }
                 hanYuFader.SetAlpha(1f);
@@ -204,6 +229,7 @@ namespace CustomXR.Interactions
             Transform model = hanYuAnimator.transform;
             modelRoot = model;
             Vector3 modelBase = model.localPosition;
+            modelBaseLocalY = modelBase.y;
 
             Transform hips = FindHips(model);
             Vector3 hipsBase = Vector3.zero;
@@ -268,15 +294,18 @@ namespace CustomXR.Interactions
 
             if (modelRoot != null)
             {
+                // 只把「走路抵偿」的水平偏移收回去，y（脚底贴地的那段高度）必须保留，
+                // 否则这里归零会让人物整个沉下去一个脚底偏移（韩愈 34 cm）。
                 Vector3 off = modelRoot.localPosition;
+                Vector3 done = new Vector3(0f, modelBaseLocalY, 0f);
                 float t0 = 0f;
                 while (t0 < blend)
                 {
                     t0 += Time.deltaTime;
-                    modelRoot.localPosition = Vector3.Lerp(off, Vector3.zero, t0 / blend);
+                    modelRoot.localPosition = Vector3.Lerp(off, done, t0 / blend);
                     yield return null;
                 }
-                modelRoot.localPosition = Vector3.zero;
+                modelRoot.localPosition = done;
             }
             else
             {
@@ -306,6 +335,7 @@ namespace CustomXR.Interactions
         // ---------------------------------------------------------------- 工具
 
         Transform modelRoot;
+        float modelBaseLocalY;
 
         /// <summary>
         /// 点位标记常摆在地面之上（point1 悬空 0.57 m）。走位前先往下打一条射线，
