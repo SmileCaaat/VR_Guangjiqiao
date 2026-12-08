@@ -6,9 +6,12 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/CustomXR/Scenes/GJQ_Minguo.unity
+    guid: fff71f2f667883b43a9455269534ad4b
+  - enabled: 0
     path: Assets/CustomXR/Scenes/CustomXR_Showroom.unity
     guid: 24ff4b701f872b040a1b40b30b7b15fa
-  - enabled: 1
+  - enabled: 0
     path: Assets/Scenes/SampleScene.unity
     guid: 99c9720ab356a0642a771bea13969a05
   m_configObjects:

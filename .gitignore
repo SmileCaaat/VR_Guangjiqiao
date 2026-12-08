@@ -100,6 +100,14 @@ Assets/RealToon/**/*.pdf
 # 需要时用 Tools/还原素材 的方式从素材盘拷回
 
 # ============================================================
+# PICO 性能测试运行时产物（每次连设备都会重写）
+# ============================================================
+/Assets/Resources/PerformanceTestRunInfo.json
+/Assets/Resources/PerformanceTestRunInfo.json.meta
+/Assets/Resources/PerformanceTestRunSettings.json
+/Assets/Resources/PerformanceTestRunSettings.json.meta
+
+# ============================================================
 # 系统垃圾文件
 # ============================================================
 .DS_Store
