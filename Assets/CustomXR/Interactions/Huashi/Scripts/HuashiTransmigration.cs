@@ -85,6 +85,10 @@ namespace CustomXR.Interactions
         [Tooltip("提示出现后多久没按就自动继续（秒）")]
         [SerializeField] float holdTimeout = 8f;
 
+        [Header("落地后接管")]
+        [Tooltip("清朝第一节（pb_1/pb_2/pb_3 旁白 + 韩愈登场）。淡入结束后调用它的 Begin()")]
+        [SerializeField] Shijian1Flow arrivingFlow;
+
         [Header("节奏")]
         [SerializeField] float dissolveDuration = 2f;
         [Tooltip("溶解完成后停留多久，让玩家看清湘子桥")]
@@ -198,6 +202,9 @@ namespace CustomXR.Interactions
             TeleportToQingchao();
             yield return new WaitForSeconds(blackHoldSeconds);
             yield return InkIn();
+
+            // 画面完全回来之后再开口，避免旁白叠在墨晕里
+            if (arrivingFlow != null) arrivingFlow.Begin();
 
             Finish();
             Running = false;

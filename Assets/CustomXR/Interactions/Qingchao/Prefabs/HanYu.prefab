@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 1229075141352702984}
   - component: {fileID: 939023721719817173}
   - component: {fileID: 4540686184569613178}
+  - component: {fileID: 1384035608461247558}
   m_Layer: 0
   m_Name: HanYu
   m_TagString: Untagged
@@ -147,11 +148,24 @@ MonoBehaviour:
   voice: {fileID: 939023721719817173}
   idleState: Idle
   speakStates:
-  - Idle
   - HandGesture
   - HeadNod
-  speakInterval: {x: 1.9, y: 3.2}
+  speakInterval: {x: 3.4, y: 4.4}
   fadeTime: 0.25
+--- !u!114 &1384035608461247558
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2133115549636207809}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2f7442d62582a034eb9d582d02067069, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CustomXR.Interactions.CharacterFader
+  transparentSource: {fileID: 2100000, guid: 3895e5dd301428a48b193842ca982f03, type: 2}
+  startAlpha: 0
 --- !u!1001 &3014862116030250529
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -162,15 +176,15 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: -8679921383154817045, guid: a9c67e7c03603cb43a90a8d2bc9e4c0b, type: 3}
       propertyPath: m_LocalScale.x
-      value: 1.5588498
+      value: 3.356738
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: a9c67e7c03603cb43a90a8d2bc9e4c0b, type: 3}
       propertyPath: m_LocalScale.y
-      value: 1.5588498
+      value: 3.356738
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: a9c67e7c03603cb43a90a8d2bc9e4c0b, type: 3}
       propertyPath: m_LocalScale.z
-      value: 1.5588498
+      value: 3.356738
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: a9c67e7c03603cb43a90a8d2bc9e4c0b, type: 3}
       propertyPath: m_LocalPosition.x
@@ -178,7 +192,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: a9c67e7c03603cb43a90a8d2bc9e4c0b, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.12791714
+      value: 0.3440516
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: a9c67e7c03603cb43a90a8d2bc9e4c0b, type: 3}
       propertyPath: m_LocalPosition.z
