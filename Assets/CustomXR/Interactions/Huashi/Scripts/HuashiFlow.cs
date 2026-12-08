@@ -28,6 +28,7 @@ namespace CustomXR.Interactions
             WaitClick,   // 等玩家点「递画」
             Talking,     // hs_3 ~ hs_8
             Gift,        // 递画 + 画像渐显 + hs_9 ~ hs_13
+            Transmigration, // hs_14 + 画像溶解成湘子桥 + 墨晕渐黑 + 传送清朝
             Done         // 收尾
         }
 
@@ -51,6 +52,10 @@ namespace CustomXR.Interactions
         [SerializeField] GivePaintingButton giveButton;
         [Tooltip("铁牛画像的画布（相机下的 WorldSpace Canvas 上的 CanvasGroup）")]
         [SerializeField] CanvasGroup paintingGroup;
+
+        [Header("穿越")]
+        [Tooltip("讲解结束后接管：hs_14 + 画像溶解成湘子桥 + 墨晕渐黑 + 传送到清朝")]
+        [SerializeField] HuashiTransmigration transmigration;
 
         [Header("语音")]
         [Tooltip("进区域先说的两句：hs_1 ~ hs_2")]
@@ -204,6 +209,14 @@ namespace CustomXR.Interactions
 
             // 5) 等画像那条线收干净（正常情况下早就淡完了）
             while (paintingRoutine != null) yield return null;
+
+            // 5.5) 穿越段：hs_14 → 画像溶解成湘子桥 → 墨晕渐黑 → 落到清朝 Birthpoint
+            if (transmigration != null)
+            {
+                State = HuashiState.Transmigration;
+                yield return transmigration.Run();
+                if (State != HuashiState.Transmigration) yield break;
+            }
 
             // 6) 收尾
             if (bossAnimator != null) bossAnimator.PlayIdle();
