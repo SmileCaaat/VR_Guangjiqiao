@@ -83,6 +83,10 @@ namespace CustomXR.Interactions
         [Tooltip("全场渐隐用时（秒）")]
         [SerializeField] float fadeOutDuration = 1.0f;
 
+        [Header("下一节")]
+        [Tooltip("本节收场后自动开始（第三节：知府讲铁牛）")]
+        [SerializeField] Shijian3Flow nextFlow;
+
         Coroutine routine;
         bool running;
 
@@ -117,6 +121,8 @@ namespace CustomXR.Interactions
         public void Begin()
         {
             if (running) return;
+            // 节点若被停用，先激活（SetActive 会同步触发 Awake，引用才拿得到）
+            if (!gameObject.activeSelf) gameObject.SetActive(true);
             routine = StartCoroutine(Run());
         }
 
@@ -200,6 +206,9 @@ namespace CustomXR.Interactions
 
             running = false;
             routine = null;
+
+            // 接第三节（知府登场）
+            if (nextFlow != null) nextFlow.Begin();
         }
 
         // ---------------------------------------------------------------- 出场

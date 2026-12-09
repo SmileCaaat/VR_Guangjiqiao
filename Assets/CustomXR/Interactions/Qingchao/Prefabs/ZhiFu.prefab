@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 4952601229879221326}
   - component: {fileID: 5788254702581392333}
   - component: {fileID: 2431163199239807683}
+  - component: {fileID: 568680385397592164}
   m_Layer: 0
   m_Name: ZhiFu
   m_TagString: Untagged
@@ -147,10 +148,23 @@ MonoBehaviour:
   voice: {fileID: 5788254702581392333}
   idleState: Idle
   speakStates:
-  - Idle
   - HeadNod
   speakInterval: {x: 1.9, y: 3.2}
   fadeTime: 0.25
+--- !u!114 &568680385397592164
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3444225707107145413}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2f7442d62582a034eb9d582d02067069, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CustomXR.Interactions.CharacterFader
+  transparentSource: {fileID: 2100000, guid: 3895e5dd301428a48b193842ca982f03, type: 2}
+  startAlpha: 0
 --- !u!1001 &7819348264793144836
 PrefabInstance:
   m_ObjectHideFlags: 0
