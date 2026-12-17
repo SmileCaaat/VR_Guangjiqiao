@@ -39,12 +39,45 @@ namespace CustomXR.Interactions
         [Tooltip("判定到点的距离（米）")]
         [SerializeField] float arriveRadius = 0.45f;
 
-        PuqiaoBoatBuoyancy buoy;
+        PuqiaoBoatBuoyancy buoyCache;
         NavMeshAgent agent;
+
+        /// <summary>
+        /// 浮力组件。**懒加载**：编辑模式下 AddComponent 不会立刻执行 Awake，
+        /// 若只在 Awake 里取一次，编辑器工具（SetInstant / 出图）调用 SnapTo 时它就是 null。
+        /// </summary>
+        PuqiaoBoatBuoyancy buoy
+        {
+            get
+            {
+                if (buoyCache == null)
+                {
+                    buoyCache = GetComponent<PuqiaoBoatBuoyancy>();
+                    if (buoyCache == null) buoyCache = gameObject.AddComponent<PuqiaoBoatBuoyancy>();
+                }
+                return buoyCache;
+            }
+        }
 
         /// <summary>船头在**本体局部空间**的方向（水平、已归一化）。</summary>
         Vector3 headDirLocal = Vector3.forward;
         bool hasHeadMarkers;
+
+        /// <summary>这一趟的前向：+1 = 船头朝速度方向，−1 = 船尾朝速度方向（倒着开）。</summary>
+        float frontSign = 1f;
+
+        /// <summary>
+        /// 航行段不判「会不会压到邻船」。密排船队要一起离位时，互相判「更挤」会集体死锁，
+        /// 这一段改由 NavMesh 路线 + Agent 避让负责；原地掉头 / 撑篙 / 摆正仍然走 CanGo。
+        /// </summary>
+        bool sailThroughCrowd;
+
+        /// <summary>给编排器用：Nav 模式下把航行段的船对船拦截关掉。</summary>
+        public bool SailThroughCrowd
+        {
+            get => sailThroughCrowd;
+            set => sailThroughCrowd = value;
+        }
 
         Vector3 cleanPos;
         Quaternion cleanRot;
@@ -70,6 +103,14 @@ namespace CustomXR.Interactions
         public float Reach => reach;
 
         float reach = 4f;
+
+        /// <summary>
+        /// 船体（渲染网格）相对轴心的竖直范围。判定「撞建筑」的盒子必须和船体实际高度一致：
+        /// 早先固定用 <c>navPlaneY + 0.6 ± 1.2</c>，而 NavMesh 平面比船身高出 0.7 m 多，
+        /// 盒子底面只到 −1.4，漏掉了桥墩在水线以下那一截（实测 Bridge_Pier_02 (67) 的碰撞网格
+        /// 只有 y≈−1.75..−1.5 这一段），护栏对那条船整趟都判「没撞」，船就贴着桥墩磨了十几秒。
+        /// </summary>
+        float hullMinY = -0.9f, hullMaxY = 0.9f;
         Dictionary<PuqiaoBoatMover, float> baseline;
         float blockedTime;
 
@@ -79,15 +120,42 @@ namespace CustomXR.Interactions
 
         void Awake()
         {
-            buoy = GetComponent<PuqiaoBoatBuoyancy>();
-            if (buoy == null) buoy = gameObject.AddComponent<PuqiaoBoatBuoyancy>();
+            // 浮力组件走懒加载属性，这里只消一次副作用：确保它存在
+            _ = buoy;
 
             cleanPos = transform.position;
             cleanRot = transform.rotation;
 
             MeasureHead();
             MeasureFootprint();
-            SetupAgent();
+            // **不在这里建 NavMeshAgent**：以前在 Awake 里 AddComponent，只要组件被提前挂进场景
+            // （NavMesh 还没构建），就会刷一屏「Failed to create agent because there is no valid NavMesh」，
+            // 而且创建失败的 Agent 之后一直不可用、船整场不动、收尾时集体瞬移。
+            // 现在推迟到真正要导航（NavMesh 已就绪）时再建，见 EnsureAgent()。
+        }
+
+        /// <summary>按需创建 / 配置 NavMeshAgent。必须在 NavMesh 已存在之后调用。</summary>
+        void EnsureAgent()
+        {
+            if (agent == null) agent = GetComponent<NavMeshAgent>();
+            if (agent == null) agent = gameObject.AddComponent<NavMeshAgent>();
+
+            agent.updatePosition = false;
+            agent.updateRotation = false;
+            agent.updateUpAxis = false;
+            agent.autoBraking = false;
+            agent.acceleration = 25f;
+            agent.angularSpeed = 0f;                 // 转向自己算
+            agent.stoppingDistance = 0.1f;
+            agent.radius = 1.2f;                 // 与水面 NavMesh 的 agentRadius 一致，别比网格窄
+            agent.height = 2f;
+            agent.speed = 6f;
+            // 航行段不做船间避让：并拢态本来就几十对船叠着，Agent 互相「礼貌让路」会把回程的船
+            // 顶成一个大弧 —— 实测 Boat_02 (1) 合桥时被停在 (−17.9, 38.6) 的邻船挤到 x=−22.7 才绕回来，
+            // 多跑 8 m、迟到 5 m，最后只能被 ForceSettle 瞬移回去。
+            // 船对船的重叠在并拢态本来就是常态（玩家摆的），这里只保证不撞建筑（见 BlockedAt 护栏）。
+            agent.obstacleAvoidanceType = ObstacleAvoidanceType.NoObstacleAvoidance;
+            agent.avoidancePriority = 25 + Mathf.Abs(name.GetHashCode()) % 50;
         }
 
         void MeasureFootprint()
@@ -103,6 +171,25 @@ namespace CustomXR.Interactions
             else
             {
                 reach = 4f;
+            }
+
+            // 船体竖直范围（取网格渲染器包围盒，不含粒子/拖尾之类）
+            var rends = GetComponentsInChildren<Renderer>(true);
+            bool hasY = false;
+            float minY = 0f, maxY = 0f;
+            for (int i = 0; i < rends.Length; i++)
+            {
+                var r = rends[i];
+                if (r == null || !(r is MeshRenderer || r is SkinnedMeshRenderer)) continue;
+                var b = r.bounds;
+                if (!hasY) { minY = b.min.y; maxY = b.max.y; hasY = true; }
+                else { minY = Mathf.Min(minY, b.min.y); maxY = Mathf.Max(maxY, b.max.y); }
+            }
+            if (hasY)
+            {
+                hullMinY = minY - transform.position.y;
+                hullMaxY = maxY - transform.position.y;
+                if (hullMaxY - hullMinY < 0.2f) { hullMinY = -0.9f; hullMaxY = 0.9f; }
             }
         }
 
@@ -186,25 +273,6 @@ namespace CustomXR.Interactions
             hasHeadMarkers = true;
         }
 
-        void SetupAgent()
-        {
-            agent = GetComponent<NavMeshAgent>();
-            if (agent == null) agent = gameObject.AddComponent<NavMeshAgent>();
-
-            agent.updatePosition = false;
-            agent.updateRotation = false;
-            agent.updateUpAxis = false;
-            agent.autoBraking = false;
-            agent.acceleration = 25f;
-            agent.angularSpeed = 0f;                 // 转向自己算
-            agent.stoppingDistance = 0.1f;
-            agent.radius = 0.6f;
-            agent.height = 2f;
-            agent.speed = 6f;
-            agent.obstacleAvoidanceType = ObstacleAvoidanceType.NoObstacleAvoidance;
-            agent.avoidancePriority = 50;
-        }
-
         // ---------------- 对外 ----------------
 
         /// <summary>
@@ -235,18 +303,38 @@ namespace CustomXR.Interactions
 
             agent.speed = Mathf.Max(0.2f, speed);
 
-            bool newTarget = !navigating || (destination - target).sqrMagnitude > 0.25f;
+            bool sameTarget = (destination - target).sqrMagnitude <= 0.25f;
+            bool newTarget = !navigating || !sameTarget;
             if (newTarget)
             {
+                // 同一趟里折点一旦到过就一直算「已过」。navigating 中途被 IsStuck/Halt 打断后重新起航时，
+                // 船已经离开折点 1.2 m，若按「现在离折点多远」重算会把目的地又设回折点 ——
+                // 实测 Boat_03 (3) 在折点旁来回踱步 20 多秒、最后只能靠兜底瞬移。
+                bool wasPassed = sameTarget && cornerPassed;
                 destination = target;
 
                 // 折点跟起点/终点几乎重合时就没必要绕
-                cornerPassed = (corner - target).sqrMagnitude < 1f
+                cornerPassed = wasPassed
+                               || (corner - target).sqrMagnitude < 1f
                                || (cleanPos - corner).sqrMagnitude < 1.44f;
                 cornerPoint = corner;
 
                 if (agent.isStopped) agent.isStopped = false;
                 Vector3 first = cornerPassed ? target : corner;
+
+                // 折点是按几何算的 L 形拐角，桥墩 / 房屋在水面网格上被挖成洞之后，
+                // 有些拐点正好落在洞里 —— 直接 SetDestination 会失败，船就一条都不动，
+                // 最后只能靠 ForceSettle 瞬移过去。这里先把它按到最近的水面上。
+                NavMeshHit hit;
+                if (NavMesh.SamplePosition(new Vector3(first.x, navPlaneY, first.z), out hit, 4f, NavMesh.AllAreas))
+                {
+                    first = new Vector3(hit.position.x, navPlaneY, hit.position.z);
+                }
+                else
+                {
+                    first = target;      // 拐点压根不在水面上，那就直接去终点，让 NavMesh 自己绕
+                }
+
                 agent.SetDestination(new Vector3(first.x, navPlaneY, first.z));
                 navigating = true;
             }
@@ -323,9 +411,38 @@ namespace CustomXR.Interactions
             worldDir.y = 0f;
             if (worldDir.sqrMagnitude < 1e-6f) return cleanRot;
 
+            // frontSign = −1 时把「前向」换成船尾：船尾朝速度方向，也就是倒着开。
+            Vector3 head = frontSign >= 0f ? headDirLocal : -headDirLocal;
+
             return Quaternion.LookRotation(worldDir.normalized, Vector3.up)
-                   * Quaternion.Inverse(Quaternion.LookRotation(headDirLocal, Vector3.up));
+                   * Quaternion.Inverse(Quaternion.LookRotation(head, Vector3.up));
         }
+
+        /// <summary>以**船头**朝前为前提的夹角（度，0~180）。用来决定这一趟该哪头朝前。</summary>
+        float RawHeadingError(Vector3 worldDir)
+        {
+            worldDir.y = 0f;
+            if (worldDir.sqrMagnitude < 1e-6f) return 0f;
+
+            Quaternion want = Quaternion.LookRotation(worldDir.normalized, Vector3.up)
+                              * Quaternion.Inverse(Quaternion.LookRotation(headDirLocal, Vector3.up));
+            return Quaternion.Angle(cleanRot, want);
+        }
+
+        /// <summary>
+        /// 定这一趟「哪头朝前」：船头正过去要转的角度 &gt; 90° 就干脆倒着开，让船尾在前。
+        ///
+        /// 并拢态船距只有 1.3~2.8 m、船宽 5.3 m，原地掉头在几何上就不可能（实测 42 条里只有 6 条转得开）。
+        /// 既然只要「船头或船尾有一个在前」，那就选转向小的那一侧，掉头这一拍可以整个省掉。
+        /// 定完一整趟不变，中途不来回换，否则船会在水道上扭来扭去。
+        /// </summary>
+        public void ChooseFacing(Vector3 worldDir)
+        {
+            frontSign = RawHeadingError(worldDir) <= 90f ? 1f : -1f;
+        }
+
+        /// <summary>当前前向符号：+1 船头朝前，−1 船尾朝前。</summary>
+        public float FrontSign => frontSign;
 
         /// <summary>船头与 <paramref name="worldDir"/> 的夹角（度，0~180）。</summary>
         public float HeadingError(Vector3 worldDir)
@@ -421,10 +538,26 @@ namespace CustomXR.Interactions
         }
 
         /// <summary>到 <paramref name="target"/> 还剩多远（没在导航时退回直线距离）。</summary>
+        /// <summary>
+        /// 离泊位已经很近，但 NavMesh 里没有能走过去的路径（泊位压在障碍洞的边缘上）。
+        ///
+        /// 这种船会一直"想开最后两米"，agent 却规划不出路径，整场就卡在这 1~2 m 上，
+        /// 最后只能靠 ForceSettle 瞬移 —— 表现出来就是"大部分船到最后突然一起跳过去"。
+        /// 判出来交给调用方直接吸附，反而看不出破绽。
+        /// </summary>
+        public bool ArrivalBlocked(Vector3 target, float tolerance)
+        {
+            if (agent == null || !agent.isOnNavMesh) return false;
+            if (agent.pathPending) return false;
+            if (agent.hasPath && agent.remainingDistance > 0.2f) return false;
+
+            float d = Vector2.Distance(new Vector2(cleanPos.x, cleanPos.z), new Vector2(target.x, target.z));
+            return d <= tolerance;
+        }
+
         public float RemainingDistance(Vector3 target)
         {
             float straight = (cleanPos - target).magnitude;
-
             // 还没过折点：剩下的 = 到折点 + 折点到泊位
             if (navigating && !cornerPassed)
             {
@@ -475,8 +608,35 @@ namespace CustomXR.Interactions
                     Vector3 dir = v.normalized;
                     Vector3 next = cleanPos + dir * step;
 
-                    // 挪过去会压到邻船就停一停，等它让开（真实的船也是这么避让的）
-                    if (CanGo(next, cleanRot))
+                    // 挪过去会压到邻船就停一停，等它让开（真实的船也是这么避让的）。
+                    // Nav 模式下这条不再拦：并拢态本身就有十几对船叠着 0.6~0.7 m，
+                    // 而船队又是两三条并行出发，前后船还没拉开就互判「更挤了」，
+                    // 结果整排船一条都出不去（实测到位数全程卡在 9/42）。
+                    // 航行段交给 NavMesh 的路线 + Agent 的避让，原地动作仍然走 CanGo。
+                    bool ok = sailThroughCrowd || CanGo(next, cleanRot);
+
+                    // 船体比 NavMesh 的圆半径长得多（半宽最大 3.5 m、半径只有 1.2 m）：
+                    // 贴着桥墩洞边滑过去时，船头/船尾仍可能扫进建筑。这里对船体真实矩形做一层兜底 ——
+                    // 要撞就不硬顶，先左右偏转找条缝；实在没路就停这一帧。
+                    // 已经在建筑里时（比如起点就压线）也照样找缝：原来那版直接放行，会一路往深处钻。
+                    if (ok && BlockedAt(next, cleanRot))
+                    {
+                        bool alreadyIn = BlockedAt(cleanPos, cleanRot);
+                        bool found = false;
+                        for (int k = 1; k <= 5 && !found; k++)
+                        {
+                            float ang = k * 20f;
+                            for (int sgn = -1; sgn <= 1 && !found; sgn += 2)
+                            {
+                                Vector3 alt = Quaternion.Euler(0f, sgn * ang, 0f) * dir;
+                                Vector3 cand = cleanPos + alt * step;
+                                if (!BlockedAt(cand, cleanRot)) { next = cand; dir = alt; found = true; }
+                            }
+                        }
+                        if (!found && !alreadyIn) ok = false;
+                    }
+
+                    if (ok)
                     {
                         cleanPos = next;
                         blockedTime = 0f;
@@ -514,12 +674,61 @@ namespace CustomXR.Interactions
 
             float degPerSec = Mathf.Lerp(turnSpeedSlowDeg, turnSpeedDeg, Mathf.InverseLerp(0.5f, 6f, speed));
             Quaternion next = Quaternion.RotateTowards(cleanRot, want, degPerSec * Time.deltaTime);
-            if (CanGo(cleanPos, next)) cleanRot = next;
+            if (CanGo(cleanPos, next) && (BlockedAt(cleanPos, cleanRot) || !BlockedAt(cleanPos, next)))
+                cleanRot = next;
+        }
+
+        /// <summary>
+        /// 给定位姿下船体矩形会不会插进建筑的真实网格（和 NavMesh 挖洞用同一份障碍）。
+        /// 先用包围盒粗筛，只有靠近建筑才去查 MeshCollider —— 大部分帧、大部分船根本走不到物理查询。
+        /// </summary>
+        bool BlockedAt(Vector3 pos, Quaternion rot)
+        {
+            if (!PuqiaoWaterNavMesh.IsBuilt) return false;
+            var obstacles = PuqiaoWaterNavMesh.Obstacles;
+            if (obstacles == null || obstacles.Count == 0) return false;
+
+            float hr = Footprint.valid ? Footprint.hr : 1.5f;
+            float hf = Footprint.valid ? Footprint.hf : 3.0f;
+            float orr = Footprint.valid ? Footprint.or : 0f;
+            float off = Footprint.valid ? Footprint.of : 0f;
+
+            Vector3 fwd = rot * Vector3.forward;
+            Vector3 right = rot * Vector3.right;
+            Vector3 c = pos + right * orr + fwd * off;
+            float rx = Mathf.Abs(fwd.x) * hf + Mathf.Abs(right.x) * hr;
+            float rz = Mathf.Abs(fwd.z) * hf + Mathf.Abs(right.z) * hr;
+
+            bool near = false;
+            for (int i = 0; i < obstacles.Count; i++)
+            {
+                var col = obstacles[i];
+                if (col == null) continue;
+                var b = col.bounds;
+                if (Mathf.Abs(c.x - b.center.x) > b.extents.x + rx) continue;
+                if (Mathf.Abs(c.z - b.center.z) > b.extents.z + rz) continue;
+                near = true;
+                break;
+            }
+            if (!near) return false;
+
+            // 高度用船体自己的竖直范围（留 5 cm 余量），和上面测 hullMinY/hullMaxY 同一套口径
+            float cy = pos.y + (hullMinY + hullMaxY) * 0.5f;
+            float hy = Mathf.Max(0.35f, (hullMaxY - hullMinY) * 0.5f + 0.05f);
+
+            var hits = Physics.OverlapBox(
+                new Vector3(c.x, cy, c.z),
+                new Vector3(hr + 0.03f, hy, hf + 0.03f),
+                rot, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < hits.Length; i++)
+                if (PuqiaoWaterNavMesh.IsObstacle(hits[i])) return true;
+            return false;
         }
 
         void EnsureOnNavMesh()
         {
-            if (agent == null) return;
+            // NavMesh 还没建就别凭空造 Agent（会创建失败并留下坏组件）
+            if (!PuqiaoWaterNavMesh.IsBuilt) { agentReady = false; return; }
 
             navPlaneY = PuqiaoWaterNavMesh.WaterY;
 
@@ -528,10 +737,16 @@ namespace CustomXR.Interactions
             if (NavMesh.SamplePosition(probe, out hit, 8f, NavMesh.AllAreas))
             {
                 navPlaneY = hit.position.y;
+                EnsureAgent();
+                if (agent == null) { agentReady = false; return; }
+
+                if (!agent.isOnNavMesh)
+                {
+                    // 第一次贴网 / 被挪动过：用 Warp 把它真正放上 NavMesh
+                    if (!agent.Warp(hit.position)) { agentReady = false; return; }
+                }
                 agent.nextPosition = hit.position;
-                // 设完 nextPosition 当帧 isOnNavMesh 可能还是旧值，先当它可用；
-                // 真不可用时 SetDestination 会让 pathPending 一直挂着，Update 里会重新贴一次。
-                agentReady = true;
+                agentReady = agent.isOnNavMesh;
             }
             else
             {

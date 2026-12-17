@@ -90,11 +90,15 @@ namespace CustomXR.Interactions
         [Tooltip("收尾语音的字幕（可留空）")]
         [TextArea(1, 3)] [SerializeField] string endingSubtitle;
 
-        [Header("脚底对齐")]
-        [Tooltip("Walk 姿势下脚底距根节点的高度（米），实测 0.1379")]
-        [SerializeField] float walkFootOffset = 0.1379f;
-        [Tooltip("Idle / HeadNod / 转身姿势下脚底距根节点的高度（米），实测 0.1606")]
-        [SerializeField] float idleFootOffset = 0.1606f;
+        [Header("后续")]
+        [Tooltip("收尾语音播完后交给谁（留空则到此结束）。接结尾的祠堂放映厅")]
+        [SerializeField] CinemaFlow nextFlow;
+
+        [Header("落脚微调")]
+        [Tooltip("走路阶段的额外下沉量（米）。地面高度和脚底偏移由 QcGround 自动算，这里只补差；正常留 0")]
+        [SerializeField] float walkFootOffset = 0f;
+        [Tooltip("站立 / 说话阶段的额外下沉量（米）。地面高度和脚底偏移由 QcGround 自动算，这里只补差；正常留 0")]
+        [SerializeField] float idleFootOffset = 0f;
 
         Coroutine routine;
         bool running;
@@ -230,6 +234,8 @@ namespace CustomXR.Interactions
 
             running = false;
             routine = null;
+
+            if (nextFlow != null) nextFlow.Begin();
         }
 
         IEnumerator PlayEnding()
@@ -262,7 +268,7 @@ namespace CustomXR.Interactions
         void PrepareZhiFu()
         {
             zhiFuRoot.gameObject.SetActive(true);
-            zhiFuRoot.position = Grounded(point1.position, walkFootOffset);
+            zhiFuRoot.position = QcGround.PlaceFeet(point1.position, zhiFuRoot, zhiFuAnimator.transform, walkFootOffset);
 
             Vector3 dir = point2.position - point1.position;
             dir.y = 0f;
@@ -293,8 +299,8 @@ namespace CustomXR.Interactions
                 zhiFuFader.SetAlpha(1f);
             }
 
-            Vector3 from = Grounded(point1.position, walkFootOffset);
-            Vector3 to = Grounded(point2.position, walkFootOffset);
+            Vector3 from = QcGround.PlaceFeet(point1.position, zhiFuRoot, zhiFuAnimator.transform, walkFootOffset);
+            Vector3 to = QcGround.PlaceFeet(point2.position, zhiFuRoot, zhiFuAnimator.transform, walkFootOffset);
             var info = new QcWalk.WalkInfo();
             yield return StartCoroutine(QcWalk.WalkTo(zhiFuRoot, zhiFuAnimator, from, to,
                 walkSpeed, naturalWalkSpeed, walkState, info));
@@ -341,7 +347,7 @@ namespace CustomXR.Interactions
 
             // 站立姿势脚底比走路高 2.3 cm，顺手把根节点抬回去（转身动作里看不出来）
             float yFrom = zhiFuRoot.position.y;
-            float yTo = Grounded(point2.position, idleFootOffset).y;
+            float yTo = QcGround.PlaceFeet(point2.position, zhiFuRoot, zhiFuAnimator.transform, idleFootOffset).y;
 
             float t = 0f;
             while (t < dur)
@@ -426,17 +432,6 @@ namespace CustomXR.Interactions
         }
 
         // ---------------------------------------------------------------- 工具
-
-        /// <summary>点位常摆在地面之上，先往下打射线拿真实地面，再按脚底偏移把根节点落到位。</summary>
-        static Vector3 Grounded(Vector3 marker, float footOffset)
-        {
-            RaycastHit hit;
-            Vector3 ground = marker;
-            if (Physics.Raycast(marker + Vector3.up * 2f, Vector3.down, out hit, 6f, ~0, QueryTriggerInteraction.Ignore))
-                ground = hit.point;
-            ground.y -= footOffset;
-            return ground;
-        }
 
         void PlayOn(Transform root, string state, float fade)
         {

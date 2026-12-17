@@ -85,17 +85,19 @@ namespace CustomXR.Interactions
             if (controller == null) controller = rig.GetComponent<CharacterController>();
             if (bridgeRoot == null)
             {
-                var fuqiao = GameObject.Find("Guangjiqiao/FUQIAO");
-                if (fuqiao != null) bridgeRoot = fuqiao.transform;
+                // 民国区的浮桥根（清朝区有同名的一份，不能按短路径找）
+                var fuqiao = PuqiaoRefs.Find("FUQIAO");
+                if (fuqiao != null) bridgeRoot = fuqiao;
             }
             if (hideDuringOverview == null || hideDuringOverview.Length == 0)
                 hideDuringOverview = AutoCollectContainers();
 
-            // 取景机位没在 Inspector 里接上时，按名字兜一次（场景里叫 TmpShotCam）
+            // 取景机位没在 Inspector 里接上时，按名字兜一次（场景里叫 TmpShotCam）。
+            // 它平时是**未激活**的参考机位，GameObject.Find 对未激活物体无效，所以走 PuqiaoRefs。
             if (shotCam == null)
             {
-                var shot = GameObject.Find("TmpShotCam");
-                if (shot != null) shotCam = shot.transform;
+                var shot = PuqiaoRefs.Find("TmpShotCam");
+                if (shot != null) shotCam = shot;
             }
 
             // 它只是个"取景参考"，自己渲染一帧会盖在眼镜画面上，所以开机就关掉
@@ -106,22 +108,14 @@ namespace CustomXR.Interactions
             }
         }
 
-        /// <summary>没手动配置时，按约定路径找桥板组 / 缺口提示 / 板槽三个容器。</summary>
+        /// <summary>
+        /// 没手动配置时，按约定名字找桥板组 / 缺口提示 / 板槽三个容器。
+        ///
+        /// 必须在**民国区**里找：清朝区有一套同名容器，用短路径 `GameObject.Find` 会藏错那一份。
+        /// </summary>
         static GameObject[] AutoCollectContainers()
         {
-            string[] paths =
-            {
-                "Guangjiqiao/FUQIAO/CHUANBAN",
-                "Guangjiqiao/FUQIAO/PlankGhosts",
-                "Guangjiqiao/FUQIAO/PlankSockets",
-            };
-            var list = new List<GameObject>();
-            foreach (var p in paths)
-            {
-                var go = GameObject.Find(p);
-                if (go != null) list.Add(go);
-            }
-            return list.ToArray();
+            return PuqiaoRefs.PlankContainers();
         }
 
     /// <summary>升到取景机位（或自动俯视点），见 <see cref="FlyToOverview"/>。</summary>

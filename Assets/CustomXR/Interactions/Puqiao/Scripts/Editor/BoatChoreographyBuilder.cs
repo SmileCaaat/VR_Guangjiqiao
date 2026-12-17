@@ -117,6 +117,28 @@ namespace CustomXR.Interactions.EditorTools
             public float arriveYaw;      // 到位航向（开桥方向）
         }
 
+        /// <summary>
+        /// v2 复刻开关：只给 <see cref="BuildV2"/> 用，跑完就复位。
+        ///
+        /// v2（2026-12-01 19:50 的首版编排）和 v5 的区别就四条：
+        /// 轴序随机（不是固定先 X）、3.2 m/s（v5 是 4.2）、单船 1.8~4.5 s、步距 0.2 s；
+        /// 并且**没有掉头/摆正**，船保持朝向沿弧线平移过去 —— 运行时把 `useNavAgent` 关掉就是这段行为。
+        /// </summary>
+        static bool v2Mode;
+
+        static float CfgSpeed => v2Mode ? 1.8f : Speed;
+        static float CfgMinDuration => v2Mode ? 3.0f : MinDuration;
+        static float CfgMaxDuration => v2Mode ? 9.0f : MaxDuration;
+        static float CfgStagger => v2Mode ? 0.35f : Stagger;
+
+        [MenuItem("Tools/CustomXR/浮桥/船只/生成开合编排（v2 弧线平移 · 随机轴序）")]
+        public static void BuildV2()
+        {
+            v2Mode = true;
+            try { Build(); }
+            finally { v2Mode = false; }
+        }
+
         [MenuItem("Tools/CustomXR/浮桥/船只/生成开合编排（弧线转弯）")]
         public static void Build()
         {
@@ -164,7 +186,12 @@ namespace CustomXR.Interactions.EditorTools
                         srx = b.we[0], sry = b.we[1], srz = b.we[2],
                         ex = o.wp[0], ey = o.wp[1], ez = o.wp[2],
                         erx = o.we[0], ery = o.we[1], erz = o.we[2],
-                        axisFirst = 0,          // 固定先横向让开，再顺桥向滑到泊位
+                        // 轴序固定「先横向让开、再顺桥向滑」。
+                        //
+                        // v2 原本是随机先 X / 先 Z，但那是给**解析路径**用的：船按表插值，谁和谁交叉都无所谓。
+                        // 换成 NavMesh 导航之后，agent 会自己绕路，随机轴序出来的 42 条航线交叉在一起，
+                        // 互相别着谁也走不动（实测到位数卡在 13/42 不动）。所以这里必须是先 X 后 Z。
+                        axisFirst = 0,
                     };
 
                     float legA = Mathf.Abs(s.ex - s.sx);
@@ -172,7 +199,7 @@ namespace CustomXR.Interactions.EditorTools
                     s.arc = Mathf.Max(0f, Mathf.Min(ArcMax, 0.4f * Mathf.Min(legA, legB)));
 
                     float len = PathLength(legA, legB, s.arc);
-                    float sail = Mathf.Clamp(len / Speed, MinDuration, MaxDuration);
+                    float sail = Mathf.Clamp(len / CfgSpeed, CfgMinDuration, CfgMaxDuration);
 
                     // 起步要先原地掉头、到位还要原地摆正。掉头**不占航行时间**（放在各自起航时刻之前，
                     // 见运行时的 since<0 分支），所以 duration 只含「航行 + 靠泊」；
@@ -182,7 +209,8 @@ namespace CustomXR.Interactions.EditorTools
                     float turn = Mathf.Abs(Mathf.DeltaAngle(s.sry, dYaw)) / PuqiaoBoatMover.DefaultTurnSpeedDeg;
                     float park = Mathf.Abs(Mathf.DeltaAngle(aYaw, s.ery)) / PuqiaoBoatMover.DefaultTurnSpeedDeg;
 
-                    s.duration = sail + park;
+                    // v2 没有掉头/摆正这两拍，时长就是航行本身，朝向按路径从头插到尾。
+                    s.duration = v2Mode ? sail : sail + park;
 
                     Foot f;
                     var live = FindBoat(g.root, b.name, b.dupIndex);
@@ -229,15 +257,19 @@ namespace CustomXR.Interactions.EditorTools
             placed.AddRange(mid);
             foreach (var it in placed) ComputeCircle(it);
 
-            // 每条船都要在 t=0 之前完成掉头，所以时间轴整体后移一个「最长掉头时长」
+            // 每条船都要在 t=0 之前完成掉头，所以时间轴整体后移一个「最长掉头时长」。
+            // v2 没有掉头，时间轴直接从 0 开始。
             float lead = 0f;
-            foreach (var it in placed) lead = Mathf.Max(lead, it.turnTime);
-            lead += 0.2f;
+            if (!v2Mode)
+            {
+                foreach (var it in placed) lead = Mathf.Max(lead, it.turnTime);
+                lead += 0.2f;
+            }
 
             ScheduleSerial(side1, lead);
             ScheduleSerial(side2, lead);
 
-            float midStart = Mathf.Max(EndOf(side1), EndOf(side2)) + PhaseGap;
+            float midStart = Mathf.Max(EndOf(side1), EndOf(side2)) + (v2Mode ? 0f : PhaseGap);
             ScheduleSerial(mid, midStart);
 
             int pushed = 0, unresolved = 0;
@@ -245,9 +277,9 @@ namespace CustomXR.Interactions.EditorTools
             // ---- 3. 组装 ----
             var plan = new PuqiaoBoatChoreography.Plan
             {
-                version = 5,
+                version = v2Mode ? 2 : 5,
                 builtAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
-                stagger = Stagger,
+                stagger = CfgStagger,
                 phases = new PuqiaoBoatChoreography.Phase[phases.Count],
             };
 
@@ -397,8 +429,12 @@ namespace CustomXR.Interactions.EditorTools
 
         /// <summary>
         /// 组内串行流水排程：<c>startTime</c> 是「开始航行」的时刻（掉头在它之前 tt 秒）。
-        /// 下一条 = 上一条 + 上一条的掉头时长 + <see cref="DepartGap"/>，
-        /// 也就是前一条已经撑出去约 10 米、离开船列了，后一条才起步。
+        /// 下一条 = 上一条 + <see cref="Stagger"/>，即 v5 的 0.9 s 步距 —— 前一条刚撑出去
+        /// 三四米、船身侧过来一点，后一条就接上掉头，整排像船夫一条条解缆。
+        /// 掉头不占航行时间，所需的提前量由全局 <c>lead</c> 一次性补到时间轴最前面。
+        ///
+        /// 别改回 `turnTime + DepartGap`：那样 13 条船要排 80 秒，整幕拖到 146 s，
+        /// 语音早就讲完了船还在原地晒太阳。
         /// </summary>
         static void ScheduleSerial(List<Item> list, float from)
         {
@@ -406,7 +442,7 @@ namespace CustomXR.Interactions.EditorTools
             foreach (var it in list)
             {
                 it.startTime = cursor;
-                cursor += it.turnTime + DepartGap;
+                cursor += CfgStagger;
             }
         }
 

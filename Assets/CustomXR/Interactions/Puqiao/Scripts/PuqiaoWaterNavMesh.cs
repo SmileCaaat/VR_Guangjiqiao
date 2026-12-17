@@ -20,6 +20,11 @@ namespace CustomXR.Interactions
         static NavMeshData data;
         static NavMeshDataInstance instance;
 
+        /// <summary>被当成「不可走」挖洞的那些建筑碰撞体（船体避障栏也查同一份，口径一致）。</summary>
+        public static readonly List<Collider> Obstacles = new List<Collider>();
+        static readonly HashSet<Collider> obstacleSet = new HashSet<Collider>();
+        public static bool IsObstacle(Collider c) => c != null && obstacleSet.Contains(c);
+
         /// <summary>水面高度（NavMesh 平面所在的 y）。构建后由场景里的水面自动校准。</summary>
         public static float WaterY { get; private set; } = -1.29f;
 
@@ -42,7 +47,9 @@ namespace CustomXR.Interactions
             }
 
             var settings = NavMesh.GetSettingsByID(0);
-            settings.agentRadius = 0.5f;
+            // 0.6 只够一个人侧身走；船体横向半宽约 0.85 m，桥墩边再留一点余量。
+            // 不能按船长放（5.4 m），那样并拢态船距 1.3~2.8 m 的船列会整条断掉，一条船都开不出来。
+            settings.agentRadius = 1.2f;
             settings.agentHeight = 1.8f;
             settings.agentClimb = 0.4f;
             settings.agentSlope = 45f;
@@ -60,6 +67,10 @@ namespace CustomXR.Interactions
             };
 
             var sources = new List<NavMeshBuildSource> { src };
+            Obstacles.Clear();
+            obstacleSet.Clear();
+            int obstacles = CollectObstacles(sources, y, center, size);
+
             var bounds = new Bounds(
                 new Vector3(center.x, y + 5f, center.y),
                 new Vector3(size.x + 20f, 40f, size.y + 20f));
@@ -74,7 +85,57 @@ namespace CustomXR.Interactions
 
             instance = NavMesh.AddNavMeshData(data);
             Debug.Log("[WaterNavMesh] 水面导航网格已构建：中心 " + center.ToString("F0")
-                      + "，尺寸 " + size.ToString("F0") + "，y=" + y.ToString("F2"));
+                      + "，尺寸 " + size.ToString("F0") + "，y=" + y.ToString("F2")
+                      + "，障碍 " + obstacles + " 处");
+        }
+
+        /// <summary>
+        /// 把河面上的静态建筑挖成洞。
+        ///
+        /// 只喂一个平面盒子时，NavMesh 是一整片空白水面，船会直接穿过桥墩和房子 —— 之前的
+        /// 「Nav 版会撞建筑」不是船的问题，是网格里根本没有这些障碍。
+        ///
+        /// 白名单而不是黑名单：河道里还有桥板（会随事件失活）、NPC 胶囊（会走动）、
+        /// 地形（一整块，挖掉就没水面了）、VR 游玩区（透明盒子），这些都不能当静态障碍。
+        /// </summary>
+        static int CollectObstacles(List<NavMeshBuildSource> sources, float waterY, Vector2 center, Vector2 size)
+        {
+            var area = GameObject.Find("MINGGUO");
+            if (area == null) return 0;
+
+            string[] prefixes = { "Bridge_Pier", "House_", "Staircase_", "QIAODUN" };
+            float halfX = size.x * 0.5f, halfZ = size.y * 0.5f;
+
+            int n = 0;
+            foreach (var c in area.GetComponentsInChildren<Collider>(true))
+            {
+                if (c == null) continue;
+
+                bool match = false;
+                foreach (var p in prefixes)
+                {
+                    if (c.name.StartsWith(p, System.StringComparison.Ordinal)) { match = true; break; }
+                }
+                if (!match) continue;
+
+                var b = c.bounds;
+                if (b.max.y < waterY + 0.15f) continue;                       // 整个沉在水下，不挡船
+                if (Mathf.Abs(b.min.x - center.x) > halfX && Mathf.Abs(b.max.x - center.x) > halfX) continue;
+                if (Mathf.Abs(b.min.z - center.y) > halfZ && Mathf.Abs(b.max.z - center.y) > halfZ) continue;
+                if (b.size.x > size.x * 0.8f || b.size.z > size.y * 0.8f) continue;   // 地形那种整块的别挖
+
+                sources.Add(new NavMeshBuildSource
+                {
+                    shape = NavMeshBuildSourceShape.Box,
+                    size = new Vector3(b.size.x, Mathf.Max(1f, b.size.y), b.size.z),
+                    transform = Matrix4x4.TRS(b.center, Quaternion.identity, Vector3.one),
+                    area = 1,                                                 // 1 = Not Walkable，等于挖洞
+                });
+                Obstacles.Add(c);
+                obstacleSet.Add(c);
+                n++;
+            }
+            return n;
         }
 
         /// <summary>场景里找水面（名字含 Water），返回它的 y。</summary>

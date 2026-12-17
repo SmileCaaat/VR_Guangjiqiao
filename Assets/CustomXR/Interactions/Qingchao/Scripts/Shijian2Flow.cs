@@ -35,6 +35,8 @@ namespace CustomXR.Interactions
         [Header("点位")]
         [SerializeField] Transform point1;
         [SerializeField] Transform point2;
+        [Tooltip("落脚微调（米）：正数再往下沉一点，负数抬高。地面高度与脚底偏移由 QcGround 自动算，这里只做手工补差")]
+        [SerializeField] float footOffset = 0f;
 
         [Header("语音 / 字幕")]
         [Tooltip("旁白音源（备用；主事有 3D 音源时走他自己的）")]
@@ -216,7 +218,7 @@ namespace CustomXR.Interactions
         void PrepareZhuShi()
         {
             zhuShiRoot.gameObject.SetActive(true);
-            zhuShiRoot.position = QcWalk.Grounded(point1.position);
+            zhuShiRoot.position = QcGround.PlaceFeet(point1.position, zhuShiRoot, zhuShiAnimator.transform, footOffset);
 
             Vector3 dir = point2.position - point1.position;
             dir.y = 0f;
@@ -247,8 +249,8 @@ namespace CustomXR.Interactions
                 zhuShiFader.SetAlpha(1f);
             }
 
-            Vector3 from = QcWalk.Grounded(point1.position);
-            Vector3 to = QcWalk.Grounded(point2.position);
+            Vector3 from = QcGround.PlaceFeet(point1.position, zhuShiRoot, zhuShiAnimator.transform, footOffset);
+            Vector3 to = QcGround.PlaceFeet(point2.position, zhuShiRoot, zhuShiAnimator.transform, footOffset);
             var info = new QcWalk.WalkInfo();
             yield return StartCoroutine(QcWalk.WalkTo(zhuShiRoot, zhuShiAnimator, from, to, walkSpeed, naturalWalkSpeed, walkState, info));
             modelRoot = info.model;

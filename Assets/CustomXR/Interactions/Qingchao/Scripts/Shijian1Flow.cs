@@ -41,6 +41,8 @@ namespace CustomXR.Interactions
         [Header("点位")]
         [SerializeField] Transform point1;
         [SerializeField] Transform point2;
+        [Tooltip("落脚微调（米）：正数再往下沉一点，负数抬高。地面高度与脚底偏移由 QcGround 自动算，这里只做手工补差")]
+        [SerializeField] float footOffset = 0f;
 
         [Header("语音 / 字幕")]
         [Tooltip("旁白音源（2D），pb_1 / pb_2 / pb_3 走它")]
@@ -178,7 +180,7 @@ namespace CustomXR.Interactions
         void PrepareHanYu()
         {
             hanYuRoot.gameObject.SetActive(true);
-            hanYuRoot.position = Grounded(point1.position);
+            hanYuRoot.position = QcGround.PlaceFeet(point1.position, hanYuRoot, hanYuAnimator.transform, footOffset);
 
             Vector3 dir = point2.position - point1.position;
             dir.y = 0f;
@@ -235,8 +237,8 @@ namespace CustomXR.Interactions
             Vector3 hipsBase = Vector3.zero;
             if (hips != null) hipsBase = model.InverseTransformPoint(hips.position);
 
-            Vector3 from = Grounded(point1.position);
-            Vector3 to = Grounded(point2.position);
+            Vector3 from = QcGround.PlaceFeet(point1.position, hanYuRoot, hanYuAnimator.transform, footOffset);
+            Vector3 to = QcGround.PlaceFeet(point2.position, hanYuRoot, hanYuAnimator.transform, footOffset);
             Vector3 flat = new Vector3(to.x - from.x, 0f, to.z - from.z);
             float total = flat.magnitude;
             if (total < 0.01f) total = 0.01f;
@@ -337,18 +339,7 @@ namespace CustomXR.Interactions
         Transform modelRoot;
         float modelBaseLocalY;
 
-        /// <summary>
-        /// 点位标记常摆在地面之上（point1 悬空 0.57 m）。走位前先往下打一条射线，
-        /// 拿真实地面当落脚面，否则人会一路飘着走过去。
-        /// </summary>
-        static Vector3 Grounded(Vector3 marker)
-        {
-            RaycastHit hit;
-            if (Physics.Raycast(marker + Vector3.up * 2f, Vector3.down, out hit, 6f, ~0, QueryTriggerInteraction.Ignore))
-                return hit.point;
-            return marker;
-        }
-
+        /// <summary>走路高度按两端插值，两端已由 <see cref="QcGround.PlaceFeet"/> 贴到地面。</summary>
         static Transform FindHips(Transform model)
         {
             foreach (var t in model.GetComponentsInChildren<Transform>(true))

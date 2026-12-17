@@ -42,6 +42,9 @@ namespace CustomXR.Interactions
         [SerializeField] PuqiaoBridgeGate gate;
         [Tooltip("烘焙轨迹回放；有它时优先于下面两个（零运行时决策，完全可复现）")]
         [SerializeField] PuqiaoBoatPathPlayer pathPlayer;
+        [Tooltip("勾上才会用烘焙轨迹（BoatPathData.json）。默认关：那份数据是旧船位时代的快照，" +
+                 "和新编排的并拢态对不上，回放会把船直接拽走")]
+        [SerializeField] bool preferBakedTrack = false;
         [Tooltip("船只开合编排；没有 pathPlayer 时优先于 gate 播放")]
         [SerializeField] PuqiaoBoatChoreography choreography;
         [SerializeField] PlankGhostRegistry registry;
@@ -56,6 +59,11 @@ namespace CustomXR.Interactions
         [SerializeField] bool useBoatMotion = false;
         [Tooltip("镜头飞升俯视。关掉后全程留在玩家视角，不再动镜头。")]
         [SerializeField] bool useFlyover = false;
+        [Tooltip("开船之前先把桥板组 / 缺口提示 / 板槽收走（整桥解板）。" +
+                 "只在 useBoatMotion 打开时生效：船不动就没必要撤板，板留着还能直接铺")]
+        [SerializeField] bool retractPlanksBeforeOpening = true;
+        [Tooltip("撤板之后停多久再起飞镜头（秒）：让玩家看清板被收走这一拍")]
+        [SerializeField] float plankRetractSettle = 0.5f;
 
         [Header("AIGC 影片（占位 / 可替换）")]
         [Tooltip("开桥影片。换片子只替换它的 clip，不用动流程")]
@@ -121,6 +129,13 @@ namespace CustomXR.Interactions
         public bool FlowActive => flowActive;
 
         /// <summary>
+        /// 这一遍实际可用的烘焙轨迹播放器。`preferBakedTrack` 关掉时恒为 null，
+        /// 于是开合一律走 <see cref="PuqiaoBoatChoreography"/> 的新编排。
+        /// </summary>
+        PuqiaoBoatPathPlayer Track =>
+            preferBakedTrack && pathPlayer != null && pathPlayer.isActiveAndEnabled ? pathPlayer : null;
+
+        /// <summary>
         /// 这句船夫话预计说到什么时候（按片段长度算，不看 isPlaying）。
         /// 收尾的感谢语音用它排队，避免和船夫同时开口；音频设备异常时也不会误判成"已经说完了"。
         /// </summary>
@@ -143,7 +158,7 @@ namespace CustomXR.Interactions
             if (flyover == null) flyover = FindFirstObjectByType<PuqiaoCameraFlyover>(FindObjectsInactive.Include);
             if (gate == null) gate = FindFirstObjectByType<PuqiaoBridgeGate>(FindObjectsInactive.Include);
             if (choreography == null) choreography = FindFirstObjectByType<PuqiaoBoatChoreography>(FindObjectsInactive.Include);
-            if (pathPlayer == null) pathPlayer = FindFirstObjectByType<PuqiaoBoatPathPlayer>(FindObjectsInactive.Include);
+            if (preferBakedTrack && pathPlayer == null) pathPlayer = FindFirstObjectByType<PuqiaoBoatPathPlayer>(FindObjectsInactive.Include);
             if (registry == null) registry = FindFirstObjectByType<PlankGhostRegistry>(FindObjectsInactive.Include);
             if (airWall == null) airWall = FindFirstObjectByType<PuqiaoAirWall>(FindObjectsInactive.Include);
             if (guochuan == null) guochuan = FindFirstObjectByType<PuqiaoGuochuanPass>(FindObjectsInactive.Include);
@@ -226,6 +241,15 @@ namespace CustomXR.Interactions
             if (chuanfuAnim != null) chuanfuAnim.PlayDismiss();
 
             yield return PlaySequence(hailClips, hailLines);          // CF_1~3
+
+            // ---- 撤板：整座浮桥要解开，先把桥板 / 缺口提示 / 板槽收走 ----
+            // 顺序按玩家要求：撤板 → 镜头起飞 → 两侧泊船离位 → 中间浮船让开 → 商船过。
+            // 只在这一遍真的动船时才撤；走 AIGC 影片那条路时桥不动，板得留着。
+            if (useBoatMotion && retractPlanksBeforeOpening)
+            {
+                HidePlankContainers();
+                if (plankRetractSettle > 0f) yield return new WaitForSeconds(plankRetractSettle);
+            }
 
             // ---- 镜头升到俯视 ----
             // 切换视角开始就在指挥船：跪着指点（播完停在末帧，一直保持到船挪完）
@@ -326,7 +350,8 @@ namespace CustomXR.Interactions
         {
             boatsOpenDone = false;
             if (delay > 0f) yield return new WaitForSeconds(delay);
-            if (pathPlayer != null) yield return pathPlayer.OpenRoutine(rate);
+            var track = Track;
+            if (track != null) yield return track.OpenRoutine(rate);
             else if (choreography != null) yield return choreography.OpenRoutine(rate);
             else if (gate != null) yield return gate.OpenRoutine();
             boatsOpenDone = true;
@@ -344,10 +369,11 @@ namespace CustomXR.Interactions
         {
             delay = 0f;
             rate = 1f;
-            if (choreography == null && pathPlayer == null) return;
+            var track = Track;
+            if (choreography == null && track == null) return;
 
             float target = SequenceStartTime(explainClips, finishMoveBeforeClip);
-            float natural = pathPlayer != null ? pathPlayer.PlanDuration : choreography.PlanDuration;
+            float natural = track != null ? track.PlanDuration : choreography.PlanDuration;
             if (target <= 0.2f || natural <= 0.1f) return;
 
             // 留一点余量：船先停稳，语音再开口
@@ -378,7 +404,8 @@ namespace CustomXR.Interactions
         /// <summary>船合拢：同上。</summary>
         IEnumerator CloseBoats()
         {
-            if (pathPlayer != null) yield return pathPlayer.CloseRoutine();
+            var track = Track;
+            if (track != null) yield return track.CloseRoutine();
             else if (choreography != null) yield return choreography.CloseRoutine();
             else if (gate != null) yield return gate.CloseRoutine();
         }
@@ -403,9 +430,10 @@ namespace CustomXR.Interactions
         /// </summary>
         IEnumerator EnsureClosed()
         {
-            if (pathPlayer != null)
+            var track = Track;
+            if (track != null)
             {
-                if (pathPlayer.IsOpen) yield return pathPlayer.CloseRoutine();
+                if (track.IsOpen) yield return track.CloseRoutine();
                 yield break;
             }
             if (choreography != null)
@@ -468,21 +496,33 @@ namespace CustomXR.Interactions
 
         // ---------------- 铺板准备 / 反馈 ----------------
 
+        /// <summary>
+        /// 桥板组 / 缺口提示 / 板槽。必须在**民国区**里找 ——
+        /// 清朝区有一套同名容器，短路径 `GameObject.Find` 会拿到那一份，
+        /// 结果流程收尾"放出桥板"放的是远处的板，玩家眼前仍然空着。
+        /// </summary>
+        /// <summary>
+        /// 把桥板组 / 缺口提示 / 板槽收起来（整桥解板，给船让路）。
+        ///
+        /// 恢复交给 <see cref="PuqiaoCameraFlyover.RestoreContainers"/>：镜头起飞时它会把这三个
+        /// 容器记进自己的隐藏列表，落回 + 合桥完成后统一放回，所以这里只管藏。
+        /// （即使不飞镜头，收尾的 <see cref="EnsurePlankReady"/> 也会兜一次。）
+        /// </summary>
+        public void HidePlankContainers()
+        {
+            if (plankContainers == null || plankContainers.Length == 0)
+                plankContainers = FindPlankContainers();
+
+            foreach (var go in plankContainers)
+            {
+                if (go == null) continue;
+                if (go.activeSelf) go.SetActive(false);
+            }
+        }
+
         static GameObject[] FindPlankContainers()
         {
-            string[] paths =
-            {
-                "Guangjiqiao/FUQIAO/CHUANBAN",
-                "Guangjiqiao/FUQIAO/PlankGhosts",
-                "Guangjiqiao/FUQIAO/PlankSockets",
-            };
-            var list = new List<GameObject>();
-            foreach (var p in paths)
-            {
-                var go = GameObject.Find(p);
-                if (go != null) list.Add(go);
-            }
-            return list.ToArray();
+            return PuqiaoRefs.PlankContainers();
         }
 
         /// <summary>
